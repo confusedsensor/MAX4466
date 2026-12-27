@@ -73,7 +73,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("port", nargs="?")
     a = ap.parse_args()
-    rd = Reader(a.port or find_port())
+    port = a.port or find_port()
+    try:
+        rd = Reader(port)
+    except serial.SerialException as e:
+        raise SystemExit(f"Cannot open {port}: {e}\nClose any other program using it "
+                         "(another live_view window, receive.py, Thonny) or replug the Pico.")
     rd.start()
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7))
@@ -145,3 +150,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
