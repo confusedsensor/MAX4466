@@ -1,4 +1,4 @@
-﻿"""Live MAX4466 dashboard: time domain, spectrum and scrolling spectrogram.
+"""Live MAX4466 dashboard: time domain, spectrum and scrolling spectrogram.
 
     python Mic_stream/host/live_view.py [COMx] [--history 90]
 
