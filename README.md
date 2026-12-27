@@ -4,7 +4,7 @@ Each project lives in its own top-level folder and is self-contained.
 
 | Project | Description |
 |---------|-------------|
-| [Audio_spectrum](Audio_spectrum/) | Audio spectrum analyzer |
+| [Audio_spectrum](Audio_spectrum/) | Audio spectrum analyzer |`n| [Mic_stream](Mic_stream/) | C/Pico SDK: DMA-driven ADC streaming of MAX4466 over USB serial |
 
 ## Adding a new project
 
@@ -15,7 +15,8 @@ Each project lives in its own top-level folder and is self-contained.
 
 ## Conventions
 
-- MicroPython; entry point is `main.py` in each project folder.
+- Language varies per project (MicroPython `main.py`, or C/C++ with the Pico SDK + CMake). C/C++ projects must not commit `build/`.
 - Typical wiring: MAX4466 OUT -> GP26 (ADC0), VCC -> 3V3, GND -> GND.
 - Never commit secrets (use `secrets.py`, which is git-ignored); commit a `secrets.example.py` instead.
 - Branches: `main` stays working; use `feature/<project>-<topic>` for changes.
+
