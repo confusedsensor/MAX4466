@@ -1,4 +1,4 @@
-"""Read the MAX4466 stream from the Pico and optionally save to WAV.
+﻿"""Read the MAX4466 stream from the Pico and optionally save to WAV.
 
     pip install pyserial
     python receive.py COM5 --wav out.wav --seconds 5
@@ -6,7 +6,7 @@
 import argparse, struct, wave, serial
 
 MAGIC = 0xA55A
-RATE = 44100
+RATE = 8000
 
 
 def frames(ser):
@@ -22,7 +22,7 @@ def frames(ser):
         if last is not None and seq != (last + 1) & 0xFFFF:
             print(f"dropped {(seq - last - 1) & 0xFFFF} frame(s)")
         last = seq
-        yield struct.unpack(f"<{n}H", data)
+        yield [v / 8.0 for v in struct.unpack(f"<{n}H", data)]  # sum of 8 -> 12-bit counts
 
 
 def main():
@@ -49,3 +49,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -1,7 +1,7 @@
 # Mic_stream
 
 Streams MAX4466 audio from a Raspberry Pi Pico (RP2040) over USB serial using C and the Pico SDK.
-ADC free-running at 44.1 kS/s, DMA ping-pong buffers, no CPU involvement in sampling.
+ADC free-running at 64 kS/s, averaged x8 in firmware to an 8 kHz stream (content up to ~1-3 kHz is valid), DMA ping-pong buffers, no CPU involvement in sampling.
 
 ## Wiring
 | MAX4466 | Pico |
@@ -24,5 +24,6 @@ Hold BOOTSEL, plug in the Pico, copy `build/mic_stream.uf2` to the `RPI-RP2` dri
 pip install pyserial
 python host/receive.py COM5 --wav out.wav --seconds 5
 ```
-Frame format: `0xA55A | seq | n | n x uint16 samples` (little-endian, 12-bit values).
+Frame format: `0xA55A | seq | n | n x uint16 samples` (little-endian; each is the sum of 8 12-bit ADC readings, divide by 8).
+
 

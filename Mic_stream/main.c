@@ -18,8 +18,11 @@
 
 #define MIC_GPIO        26
 #define MIC_ADC_INPUT   0
-#define SAMPLE_RATE_HZ  44100u
-#define BLOCK_SAMPLES   512u
+#define OVERSAMPLE      8u
+#define OUT_RATE_HZ     8000u                    /* streamed rate */
+#define SAMPLE_RATE_HZ  (OUT_RATE_HZ * OVERSAMPLE) /* raw ADC rate: 64 kS/s */
+#define BLOCK_SAMPLES   512u                     /* output samples per frame */
+#define RAW_SAMPLES     (BLOCK_SAMPLES * OVERSAMPLE)
 #define FRAME_MAGIC     0xA55Au
 
 typedef struct __attribute__((packed)) {
@@ -28,7 +31,8 @@ typedef struct __attribute__((packed)) {
     uint16_t n;
 } frame_hdr_t;
 
-static uint16_t buf[2][BLOCK_SAMPLES];
+static uint16_t buf[2][RAW_SAMPLES];
+static uint16_t out[BLOCK_SAMPLES];
 static int dma_chan[2];
 
 static void setup_adc(void) {
@@ -53,7 +57,7 @@ static void setup_dma(void) {
         channel_config_set_dreq(&c, DREQ_ADC);
         channel_config_set_chain_to(&c, dma_chan[i ^ 1]);  // ping-pong
         dma_channel_configure(dma_chan[i], &c, buf[i], &adc_hw->fifo,
-                              BLOCK_SAMPLES, false);
+                              RAW_SAMPLES, false);
     }
 }
 
@@ -75,11 +79,18 @@ int main(void) {
         // Copy the header+data out before re-arming is unnecessary: the other
         // channel fills the other buffer while we send this one.
         frame_hdr_t h = { FRAME_MAGIC, seq++, BLOCK_SAMPLES };
+        /* Boxcar average (low-pass + decimate) 8 raw samples -> 1 output.
+           Output is the SUM of 8 12-bit samples (15-bit, 0..32760). */
+        for (uint32_t i = 0; i < BLOCK_SAMPLES; i++) {
+            uint32_t s = 0;
+            for (uint32_t k = 0; k < OVERSAMPLE; k++) s += buf[cur][i * OVERSAMPLE + k];
+            out[i] = (uint16_t)s;
+        }
         fwrite(&h, sizeof h, 1, stdout);
-        fwrite(buf[cur], sizeof(uint16_t), BLOCK_SAMPLES, stdout);
+        fwrite(out, sizeof(uint16_t), BLOCK_SAMPLES, stdout);
         fflush(stdout);
         dma_channel_set_write_addr(dma_chan[cur], buf[cur], false);
-        dma_channel_set_trans_count(dma_chan[cur], BLOCK_SAMPLES, false);
+        dma_channel_set_trans_count(dma_chan[cur], RAW_SAMPLES, false);
         cur ^= 1;
     }
 }

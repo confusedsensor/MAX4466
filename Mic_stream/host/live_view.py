@@ -17,9 +17,9 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.widgets import Button
 
-RATE = 44100
+RATE = 8000  # firmware streams 8 kHz (64 kS/s ADC, averaged x8)
 MAGIC = b"\x5a\xa5"
-WINDOW = RATE // 4  # 0.25 s shown
+WINDOW = RATE // 2  # 0.5 s shown
 OUT_DIR = Path(__file__).resolve().parent.parent / "recordings"
 
 
@@ -58,7 +58,7 @@ class Reader(threading.Thread):
                 if len(buf) < end:
                     del buf[:i]
                     break
-                samples = np.frombuffer(bytes(buf[i + 6:end]), dtype="<u2")
+                samples = np.frombuffer(bytes(buf[i + 6:end]), dtype="<u2") / 8.0  # sum of 8 -> 12-bit counts
                 del buf[:end]
                 if last is not None:
                     self.dropped += (seq - last - 1) & 0xFFFF
@@ -84,11 +84,11 @@ def main():
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7))
     fig.subplots_adjust(bottom=0.18, hspace=0.35)
     (line,) = ax1.plot(np.zeros(WINDOW))
-    ax1.set_ylim(-500, 500); ax1.set_xlim(0, WINDOW)
+    ax1.set_ylim(-50, 50); ax1.set_xlim(0, WINDOW)
     ax1.set_title("Waveform (AC, ADC counts)"); ax1.set_xlabel("samples")
     freqs = np.fft.rfftfreq(4096, 1 / RATE)
     (sline,) = ax2.semilogy(freqs, np.ones_like(freqs))
-    ax2.set_xlim(0, 8000); ax2.set_ylim(1, 1e6)
+    ax2.set_xlim(0, 2000); ax2.set_ylim(1, 1e6)
     ax2.set_title("Spectrum"); ax2.set_xlabel("Hz")
     status = fig.text(0.5, 0.02, "", ha="center")
 
@@ -133,7 +133,7 @@ def main():
             ac = full - np.median(full)
             line.set_ydata(ac)
             state["rms"] = float(np.sqrt(np.mean(ac[-4096:] ** 2)))
-            peak = max(150.0, float(np.abs(ac).max()) * 1.2)
+            peak = max(20.0, float(np.abs(ac).max()) * 1.2)
             ax1.set_ylim(-peak, peak)
             seg = y[-4096:].astype(float)
             seg = np.pad(seg, (4096 - seg.size, 0), mode="edge")
@@ -155,5 +155,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
