@@ -19,7 +19,7 @@ from matplotlib.widgets import Button
 
 RATE = 44100
 MAGIC = b"\x5a\xa5"
-WINDOW = RATE  # 1 s shown
+WINDOW = RATE // 4  # 0.25 s shown
 OUT_DIR = Path(__file__).resolve().parent.parent / "recordings"
 
 
@@ -84,17 +84,17 @@ def main():
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7))
     fig.subplots_adjust(bottom=0.18, hspace=0.35)
     (line,) = ax1.plot(np.zeros(WINDOW))
-    ax1.set_ylim(0, 4095); ax1.set_xlim(0, WINDOW)
-    ax1.set_title("Waveform (12-bit ADC)"); ax1.set_xlabel("samples")
+    ax1.set_ylim(-500, 500); ax1.set_xlim(0, WINDOW)
+    ax1.set_title("Waveform (AC, ADC counts)"); ax1.set_xlabel("samples")
     freqs = np.fft.rfftfreq(4096, 1 / RATE)
     (sline,) = ax2.semilogy(freqs, np.ones_like(freqs))
-    ax2.set_xlim(0, RATE / 2); ax2.set_ylim(1, 1e6)
+    ax2.set_xlim(0, 8000); ax2.set_ylim(1, 1e6)
     ax2.set_title("Spectrum"); ax2.set_xlabel("Hz")
     status = fig.text(0.5, 0.02, "", ha="center")
 
     btn_ax = fig.add_axes([0.35, 0.06, 0.3, 0.07])
     btn = Button(btn_ax, "Start recording", color="#9fdf9f", hovercolor="#7fcf7f")
-    state = {"t0": 0.0, "last": ""}
+    state = {"t0": 0.0, "last": "", "rms": 0.0}
 
     def toggle(_):
         if not rd.recording:
@@ -129,7 +129,12 @@ def main():
             y = np.array(rd.view)
         if y.size:
             pad = np.full(WINDOW - y.size, y[0]) if y.size < WINDOW else y[:0]
-            line.set_ydata(np.concatenate([pad, y]))
+            full = np.concatenate([pad, y]).astype(float)
+            ac = full - np.median(full)
+            line.set_ydata(ac)
+            state["rms"] = float(np.sqrt(np.mean(ac[-4096:] ** 2)))
+            peak = max(150.0, float(np.abs(ac).max()) * 1.2)
+            ax1.set_ylim(-peak, peak)
             seg = y[-4096:].astype(float)
             seg = np.pad(seg, (4096 - seg.size, 0), mode="edge")
             seg = (seg - seg.mean()) * np.hanning(4096)
@@ -138,7 +143,7 @@ def main():
             msg = f"REC {time.time() - state['t0']:.1f} s"
         else:
             msg = state["last"]
-        status.set_text(f"{msg}   dropped frames: {rd.dropped}")
+        status.set_text(f"{msg}   level (RMS): {state['rms']:.0f}   dropped frames: {rd.dropped}")
         return line, sline
 
     ani = FuncAnimation(fig, update, interval=50, blit=False, cache_frame_data=False)
@@ -150,4 +155,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
