@@ -31,3 +31,6 @@ build/
 .env
 secrets.py
 *.local.py
+
+# Recordings
+*.wav
